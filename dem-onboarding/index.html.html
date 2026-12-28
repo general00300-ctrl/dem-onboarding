@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Онбординг сотрудника — DEM Ломбард</title>
+<style>
+:root{--g:#0b7a43;--o:#f28a1b;--ink:#1d2b24;--line:#dbe7e0;--soft:#f2f8f4}
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,sans-serif}
+header{border-bottom:5px solid;border-image:linear-gradient(90deg,var(--g) 70%,var(--o) 70%) 1;padding:14px 16px}
+header b{font-size:20px;color:var(--g)}
+main,footer{max-width:780px;margin:0 auto;padding:16px}
+h2{margin:8px 0 12px;font-size:22px}
+label{display:block;font-weight:600;margin-top:14px}
+input[type=text],input[type=password],select,textarea{width:100%;padding:12px;margin-top:4px;border:1px solid var(--line);border-radius:8px;font:inherit}
+button{background:var(--g);color:#fff;border:0;border-radius:8px;padding:12px 18px;font:600 15px inherit;cursor:pointer;margin:12px 8px 0 0}
+button.alt{background:#fff;color:var(--g);border:2px solid var(--g)}
+button.or{background:var(--o);color:var(--ink)}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--o);outline-offset:2px}
+nav button{margin-top:0}
+section,fieldset{border:1px solid var(--line);border-radius:10px;padding:16px;margin:12px 0}
+legend{font-weight:600;padding:0 6px}
+.opt{font-weight:400;display:flex;gap:10px;align-items:center;margin-top:8px}
+.bar{height:8px;background:var(--soft);border-radius:4px}
+.bar i{display:block;height:100%;background:var(--o);border-radius:4px}
+img{max-width:100%;border-radius:8px}
+.err{color:#b3261e;font-weight:600;min-height:1.5em}
+.score{font-size:48px;font-weight:700;color:var(--g);margin:0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+td,th{border-bottom:1px solid var(--line);padding:6px;text-align:left}
+dialog{width:min(760px,94vw);border:2px solid var(--g);border-radius:12px}
+footer button{font-size:13px;padding:6px 10px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header><b>DEM Ломбард / Бәйтерек Ломбард</b><div id="who">Обучение нового сотрудника</div></header>
+<main id="app"></main>
+<footer><button class="alt" id="adminBtn">Админ</button></footer>
+<dialog id="admin"></dialog>
+
+<script>
+/* ===== НАСТРОЙКИ DEM ЛОМБАРД ===== */
+const SHEET_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbyTJw8fv2qEDwHLlJZxyJNWNXooEYMgv4MWHbNUx_y0R8-97A5DRDrYDaChAb1Vyk5S/exec';
+const ADMIN_PASSWORD = 'Orken2000';
+const PASS_PERCENT = 80;
+const BRANCHES = [
+  'Алматы — филиал (15 точек)',
+  'Астана — Мангилик ел 19/2',
+  'Астана — Республика 5',
+  'Астана — Биржан сал 2',
+  'Астана — Косшыгулулы 21 / Абылай хана 29/1',
+  'Шымкент',
+  'Актобе',
+  'Павлодар',
+  'Кызылорда',
+  'Караганда',
+  'Семей',
+  'Тараз',
+  'Петропавловск',
+  'Кокшетау',
+  'Усть-Каменогорск',
+  'Костанай',
+  'Уральск',
+  'Туркестан'
+];
+
+const MATERIALS = [
+  {title:'О компании и масштабе сети', text:'DEM Ломбард / Бәйтерек Ломбард — 55 филиалов в 15 городах Казахстана. Единые стандарты обслуживания, безопасности и оценки имущества. Официальный магазин: Texno market (Алматы, Байтурсынова 78б; Астана, Республика 5). Сайт: lombard365.kz.', image:'', link:''},
+  {title:'Основные направления и золото', text:'Залог техники и золота, аренда смартфона (СПН), скупка б/у техники, продажа товаров, сопровождение и поддержка клиентов. Золото принимается только в 5 городах: Алматы, Астана, Шымкент, Актобе, Павлодар.', image:'', link:''},
+  {title:'Режим работы и открытие филиала', text:'График: ежедневно 10:00–22:00 (к 10:00 всё готово). Порядок: вход в SmartLombard и DEM Portal → пересчёт кассы → Excel-отчёт → открытие жалюзи ТОЛЬКО после пересчёта → отчёт в чат и рассылка (14–15-й день).', image:'', link:''},
+  {title:'Тарифы и правила общения', text:'Лимит до 432 500 ₸. Залог (37 дн.): 0,28% (2 дня), далее 0,58% — про % говорить можно. Акция: первые 7 дней бесплатно. Золото (60 дн.): 0,28% / 0,45% — можно. Аренда (15 дн.): 0,14% / 0,95% + сервисный сбор 10 000 ₸ — про % говорить НЕЛЬЗЯ.', image:'', link:''},
+  {title:'SmartLombard и кассовая дисциплина', text:'Все операции (включая золото) проводятся в SmartLombard. Запрещено: закрывать недостачу своими деньгами, брать деньги без операции, передавать смену без пересчёта, самовольно править расхождения.', image:'', link:''},
+  {title:'DEM Portal, iUnlocker и Bitrix24', text:'Вход в портал: аккаунт филиала → ИИН → личный PIN. Для iPhone обязательна проверка на скрытый iCloud через iUnlocker со ссылкой в заявку. По аренде клиент оплачивает комиссию 10 000 ₸ по QR и показывает чек. Bitrix24 — CRM и открытые линии.', image:'', link:''}
+];
+
+const QUESTIONS = [
+  {type:'choice', q:'Можно ли называть процентную ставку клиенту по продукту «Бәйтерек Аренда»?', options:['Да, всегда','Нет, говорить про % запрещено','Только при сумме до 100 000 ₸'], correct:1},
+  {type:'choice', q:'Когда открываются жалюзи в филиале при утреннем открытии?', options:['Сразу при входе в здание','Только после пересчёта кассы и сверки с SmartLombard','После обеда'], correct:1},
+  {type:'choice', q:'Что обязательно сделать при залоге/скупке iPhone в DEM Portal?', options:['Проверить на скрытый iCloud через iUnlocker и вставить ссылку','Ничего не проверять, если есть коробка','Сразу выдать сумму выше скоринга'], correct:0},
+  {type:'choice', q:'Что делать при расхождении фактической кассы с остатком в SmartLombard?', options:['Доложить свои деньги','Пересчитать повторно и уведомить старшего специалиста/руководителя','Исправить цифру в Excel вручную'], correct:1},
+  {type:'text', q:'Какой командой на устройстве обычно смотрят IMEI? (введите код)', accept:['*#06#','#06#']}
+];
+
+/* ===== ЛОГИКА ===== */
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => '&#'+c.charCodeAt(0)+';');
+const mem = {};
+const store = {
+  get(k){ try{ const v = localStorage.getItem(k); if(v) return JSON.parse(v) }catch(e){} return mem[k] ?? null },
+  set(k,v){ mem[k]=v; try{ localStorage.setItem(k, JSON.stringify(v)) }catch(e){} }
+};
+let user = store.get('dem_user'), tab = 'learn', slide = 0, sending = false;
+const attempts = () => store.get('dem_attempts') || [];
+const norm = s => s.trim().toLowerCase().replace(/ё/g,'е').replace(/\s+/g,' ').replace(/[.!]+$/,'');
+const current = () => user && attempts().find(a => !a.reset && norm(a.fio)===norm(user.fio) && a.branch===user.branch);
+const safeUrl = u => /^https?:\/\//i.test(u || '');
+
+function render(){
+  $('#who').textContent = user ? user.fio + ', ' + user.branch : 'Обучение нового сотрудника';
+  if(!user) return renderLogin();
+  $('#app').innerHTML = `<nav>
+    <button class="${tab==='learn'?'':'alt'}" data-tab="learn">Материалы</button>
+    <button class="${tab==='quiz'?'':'alt'}" data-tab="quiz">Тест</button>
+    <button class="alt" data-tab="out">Выйти</button></nav><div id="view"></div>`;
+  document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => {
+    if(b.dataset.tab==='out'){ user=null; store.set('dem_user',null); tab='learn'; slide=0 }
+    else tab = b.dataset.tab;
+    render();
+  });
+  tab==='learn' ? renderSlide() : current() ? renderResult() : renderQuiz();
+}
+
+function renderLogin(){
+  const preset = new URLSearchParams(location.search).get('branch');
+  $('#app').innerHTML = `<h2>Вход сотрудника</h2>
+    <label>ФИО<input type="text" id="fio" autocomplete="name" maxlength="100"></label>
+    <label>Филиал<select id="branch"><option value="">Выберите филиал</option>
+      ${BRANCHES.map(b=>`<option ${b===preset?'selected':''}>${esc(b)}</option>`).join('')}
+      <option value="other">Другой</option></select></label>
+    <label id="otherBox" hidden>Название филиала<input type="text" id="other" maxlength="100"></label>
+    <p class="err" id="err" role="alert"></p><button id="start">Начать обучение</button>`;
+  $('#branch').onchange = e => $('#otherBox').hidden = e.target.value!=='other';
+  $('#start').onclick = () => {
+    const fio = $('#fio').value.trim().replace(/\s+/g,' ');
+    const sel = $('#branch').value;
+    const branch = sel==='other' ? $('#other').value.trim() : sel;
+    if(!/^[\p{L}'’-]{2,}( [\p{L}'’-]+)+$/u.test(fio)) return $('#err').textContent='Введите фамилию и имя буквами.';
+    if(branch.length<2) return $('#err').textContent='Выберите или впишите филиал.';
+    user = {fio, branch}; store.set('dem_user', user); render();
+  };
+}
+
+function renderSlide(){
+  const m = MATERIALS[slide], last = slide===MATERIALS.length-1;
+  $('#view').innerHTML = `<section>
+    <div class="bar"><i style="width:${(slide+1)/MATERIALS.length*100}%"></i></div>
+    <p>Раздел ${slide+1} из ${MATERIALS.length}</p><h2>${esc(m.title)}</h2><p>${esc(m.text)}</p>
+    ${safeUrl(m.image)?`<img src="${esc(m.image)}" alt="${esc(m.title)}">`:''}
+    ${safeUrl(m.link)?`<p><a href="${esc(m.link)}" target="_blank" rel="noopener">Открыть материал (PDF или видео)</a></p>`:''}
+    <button class="alt" id="prev" ${slide?'':'disabled'}>Назад</button>
+    <button id="next">${last?'Перейти к тесту':'Далее'}</button></section>`;
+  $('#prev').onclick = () => { slide--; renderSlide() };
+  $('#next').onclick = () => { if(last){ tab='quiz'; render() } else { slide++; renderSlide() } };
+}
+
+function renderQuiz(){
+  $('#view').innerHTML = `<h2>Проверка знаний</h2>` + QUESTIONS.map((q,i)=>`<fieldset><legend>Вопрос ${i+1}</legend><p>${esc(q.q)}</p>
+    ${q.type==='choice'
+      ? q.options.map((o,j)=>`<label class="opt"><input type="radio" name="q${i}" value="${j}">${esc(o)}</label>`).join('')
+      : `<input type="text" id="t${i}" maxlength="200" aria-label="Ваш ответ">`}</fieldset>`).join('')
+    + `<p class="err" id="err" role="alert"></p><button class="or" id="finish">Отправить ответы</button>`;
+  $('#finish').onclick = e => {
+    const answers = QUESTIONS.map((q,i)=>{
+      if(q.type==='text'){ const v=$('#t'+i).value.trim(); return v && {a:v, ok:q.accept.some(x=>norm(x)===norm(v))} }
+      const c = document.querySelector(`[name=q${i}]:checked`);
+      return c && {a:q.options[c.value], ok:+c.value===q.correct};
+    });
+    if(answers.some(a=>!a)) return $('#err').textContent='Ответьте на все вопросы.';
+    e.target.disabled = true;
+    if(current()) return render();
+    const score = answers.filter(a=>a.ok).length, percent = Math.round(score/QUESTIONS.length*100);
+    const rec = {id:Date.now().toString(36)+Math.random().toString(36).slice(2,8), fio:user.fio, branch:user.branch,
+      date:new Date().toLocaleString('ru-RU'), score, max:QUESTIONS.length, percent,
+      result:percent>=PASS_PERCENT?'Сдал':'Не сдал', sent:false,
+      answers:answers.map((a,i)=>`${i+1}) ${a.a} [${a.ok?'верно':'неверно'}]`).join('; ')};
+    store.set('dem_attempts', [...attempts(), rec]);
+    render(); send(rec.id);
+  };
+}
+
+async function send(id){
+  const rec = attempts().find(a=>a.id===id);
+  if(!SHEET_WEBHOOK_URL || !rec || rec.sent || sending) return;
+  sending = true; status('Отправляем результат…');
+  try{
+    const r = await fetch(SHEET_WEBHOOK_URL, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify(rec)});
+    if(!(await r.json()).ok) throw 0;
+    store.set('dem_attempts', attempts().map(a=>a.id===id?{...a,sent:true}:a));
+  }catch(e){}
+  sending = false;
+  if(tab==='quiz' && current()) renderResult();
+}
+const status = t => { const el=$('#status'); if(el) el.textContent=t };
+
+function renderResult(){
+  const a = current();
+  const state = a.sent ? 'Результат записан в таблицу.' : SHEET_WEBHOOK_URL
+    ? (sending ? 'Отправляем результат…' : 'Отправка не подтверждена. Повторите или передайте CSV наставнику.')
+    : 'Результат сохранён на этом устройстве. Скопируйте сводку или скачайте CSV и отправьте наставнику.';
+  $('#view').innerHTML = `<section><p class="score">${a.percent}%</p>
+    <h2>${a.result==='Сдал'?'Тест пройден':'Тест не пройден'}</h2><p>Баллы: ${a.score} из ${a.max}. Дата: ${esc(a.date)}</p>
+    <p id="status" role="status">${state}</p>
+    ${SHEET_WEBHOOK_URL && !a.sent?'<button class="or" id="retry">Отправить ещё раз</button>':''}
+    <button id="csv">Скачать CSV</button><button class="alt" id="copy">Копировать сводку</button></section>`;
+  if($('#retry')) $('#retry').onclick = () => send(a.id);
+  $('#csv').onclick = () => downloadCSV([a]);
+  $('#copy').onclick = async e => {
+    const text = `ФИО: ${a.fio}\nФилиал: ${a.branch}\nДата: ${a.date}\nБаллы: ${a.score}/${a.max} (${a.percent}%), ${a.result}\nОтветы: ${a.answers}`;
+    try{ await navigator.clipboard.writeText(text) }
+    catch(_){ const t=document.createElement('textarea'); t.value=text; document.body.append(t); t.select();
+      const ok=document.execCommand('copy'); t.remove(); if(!ok) return status(text) }
+    e.target.textContent='Скопировано';
+  };
+}
+
+function downloadCSV(rows){
+  const cell = v => { v=String(v); if(/^[=+\-@]/.test(v)) v="'"+v; return '"'+v.replace(/"/g,'""')+'"' };
+  const data = [['ФИО','Филиал','Дата','Баллы','Максимум','%','Итог','Ответы'],
+    ...rows.map(a=>[a.fio,a.branch,a.date,a.score,a.max,a.percent,a.result,a.answers])];
+  const url = URL.createObjectURL(new Blob(['\ufeff'+data.map(r=>r.map(cell).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}));
+  const l = document.createElement('a'); l.href=url; l.download='onboarding_results.csv'; l.click();
+  setTimeout(()=>URL.revokeObjectURL(url), 1000);
+}
+
+const dlg = $('#admin');
+function openAdmin(){
+  if(dlg.open) return;
+  dlg.innerHTML = `<h2>Вход администратора</h2><input type="password" id="pw" aria-label="Пароль"><p class="err" id="perr"></p>
+    <button id="ok">Войти</button><button class="alt" id="close">Закрыть</button>`;
+  dlg.showModal();
+  const check = () => $('#pw').value===ADMIN_PASSWORD ? adminPanel() : $('#perr').textContent='Неверный пароль.';
+  $('#ok').onclick = check;
+  $('#pw').onkeydown = e => { if(e.key==='Enter'){ e.preventDefault(); check() } };
+  $('#close').onclick = () => dlg.close();
+}
+function adminPanel(){
+  const list = attempts();
+  dlg.innerHTML = `<h2>Попытки на этом устройстве: ${list.length}</h2><div class="scroll"><table>
+    <tr><th>ФИО</th><th>Филиал</th><th>Дата</th><th>%</th><th>В таблице</th></tr>
+    ${list.map(a=>`<tr><td>${esc(a.fio)}</td><td>${esc(a.branch)}</td><td>${esc(a.date)}</td><td>${a.percent}</td><td>${a.sent?'да':'нет'}</td></tr>`).join('')}
+    </table></div><button id="exp" ${list.length?'':'disabled'}>Экспорт CSV</button>
+    <button class="or" id="reset">Сбросить тест для проверки</button><button class="alt" id="close">Закрыть</button>
+    <p id="msg">Сброс разрешает пройти тест заново, история сохраняется.</p>`;
+  $('#exp').onclick = () => downloadCSV(list);
+  $('#reset').onclick = () => { store.set('dem_attempts', attempts().map(a=>({...a,reset:true}))); $('#msg').textContent='Тест сброшен.'; render() };
+  $('#close').onclick = () => dlg.close();
+}
+$('#adminBtn').onclick = openAdmin;
+document.addEventListener('keydown', e => { if(e.ctrlKey && e.shiftKey && e.code==='KeyA'){ e.preventDefault(); openAdmin() } });
+
+render();
+</script>
+</body>
+</html>
