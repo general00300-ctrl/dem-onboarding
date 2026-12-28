@@ -4,13 +4,34 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Онбординг сотрудника — DEM Ломбард</title>
+<!--
+GOOGLE APPS SCRIPT (вставить в Google Таблица → Расширения → Apps Script)
+
+function doPost(e) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const d = JSON.parse(e.postData.contents);
+    const s = SpreadsheetApp.getActiveSpreadsheet().getSheets()[0];
+    if (!s.getLastRow()) s.appendRow(['ID','ФИО','Филиал','Дата','Баллы','Максимум','%','Итог','Ответы']);
+    const ids = s.getRange(1,1,s.getLastRow(),1).getValues().flat();
+    if (ids.indexOf(d.id) < 0) {
+      const safe = v => /^[=+\-@]/.test(String(v)) ? "'" + v : v;
+      s.appendRow([d.id,d.fio,d.branch,d.date,d.score,d.max,d.percent,d.result,d.answers].map(safe));
+    }
+    return ContentService.createTextOutput('{"ok":true}').setMimeType(ContentService.MimeType.JSON);
+  } finally {
+    lock.releaseLock();
+  }
+}
+-->
 <style>
 :root{--g:#0b7a43;--o:#f28a1b;--ink:#1d2b24;--line:#dbe7e0;--soft:#f2f8f4}
 *{box-sizing:border-box}
 body{margin:0;background:#fff;color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,sans-serif}
 header{border-bottom:5px solid;border-image:linear-gradient(90deg,var(--g) 70%,var(--o) 70%) 1;padding:14px 16px}
 header b{font-size:20px;color:var(--g)}
-main,footer{max-width:780px;margin:0 auto;padding:16px}
+main,footer{max-width:720px;margin:0 auto;padding:16px}
 h2{margin:8px 0 12px;font-size:22px}
 label{display:block;font-weight:600;margin-top:14px}
 input[type=text],input[type=password],select,textarea{width:100%;padding:12px;margin-top:4px;border:1px solid var(--line);border-radius:8px;font:inherit}
@@ -37,52 +58,32 @@ footer button{font-size:13px;padding:6px 10px}
 </style>
 </head>
 <body>
-<header><b>DEM Ломбард / Бәйтерек Ломбард</b><div id="who">Обучение нового сотрудника</div></header>
+<header><b>DEM Ломбард</b><div id="who">Обучение нового сотрудника</div></header>
 <main id="app"></main>
 <footer><button class="alt" id="adminBtn">Админ</button></footer>
 <dialog id="admin"></dialog>
 
 <script>
-/* ===== НАСТРОЙКИ DEM ЛОМБАРД ===== */
+/* ===== НАСТРОЙКИ ===== */
 const SHEET_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbyTJw8fv2qEDwHLlJZxyJNWNXooEYMgv4MWHbNUx_y0R8-97A5DRDrYDaChAb1Vyk5S/exec';
 const ADMIN_PASSWORD = 'Orken2000';
 const PASS_PERCENT = 80;
-const BRANCHES = [
-  'Алматы — филиал (15 точек)',
-  'Астана — Мангилик ел 19/2',
-  'Астана — Республика 5',
-  'Астана — Биржан сал 2',
-  'Астана — Косшыгулулы 21 / Абылай хана 29/1',
-  'Шымкент',
-  'Актобе',
-  'Павлодар',
-  'Кызылорда',
-  'Караганда',
-  'Семей',
-  'Тараз',
-  'Петропавловск',
-  'Кокшетау',
-  'Усть-Каменогорск',
-  'Костанай',
-  'Уральск',
-  'Туркестан'
-];
+const BRANCHES = ['Филиал 1','Филиал 2','Филиал 3']; // при необходимости вставьте полный список из 55 филиалов
 
+/* Примеры. Замените на свои регламенты. image и link необязательны (https://...) */
 const MATERIALS = [
-  {title:'О компании и масштабе сети', text:'DEM Ломбард / Бәйтерек Ломбард — 55 филиалов в 15 городах Казахстана. Единые стандарты обслуживания, безопасности и оценки имущества. Официальный магазин: Texno market (Алматы, Байтурсынова 78б; Астана, Республика 5). Сайт: lombard365.kz.', image:'', link:''},
-  {title:'Основные направления и золото', text:'Залог техники и золота, аренда смартфона (СПН), скупка б/у техники, продажа товаров, сопровождение и поддержка клиентов. Золото принимается только в 5 городах: Алматы, Астана, Шымкент, Актобе, Павлодар.', image:'', link:''},
-  {title:'Режим работы и открытие филиала', text:'График: ежедневно 10:00–22:00 (к 10:00 всё готово). Порядок: вход в SmartLombard и DEM Portal → пересчёт кассы → Excel-отчёт → открытие жалюзи ТОЛЬКО после пересчёта → отчёт в чат и рассылка (14–15-й день).', image:'', link:''},
-  {title:'Тарифы и правила общения', text:'Лимит до 432 500 ₸. Залог (37 дн.): 0,28% (2 дня), далее 0,58% — про % говорить можно. Акция: первые 7 дней бесплатно. Золото (60 дн.): 0,28% / 0,45% — можно. Аренда (15 дн.): 0,14% / 0,95% + сервисный сбор 10 000 ₸ — про % говорить НЕЛЬЗЯ.', image:'', link:''},
-  {title:'SmartLombard и кассовая дисциплина', text:'Все операции (включая золото) проводятся в SmartLombard. Запрещено: закрывать недостачу своими деньгами, брать деньги без операции, передавать смену без пересчёта, самовольно править расхождения.', image:'', link:''},
-  {title:'DEM Portal, iUnlocker и Bitrix24', text:'Вход в портал: аккаунт филиала → ИИН → личный PIN. Для iPhone обязательна проверка на скрытый iCloud через iUnlocker со ссылкой в заявку. По аренде клиент оплачивает комиссию 10 000 ₸ по QR и показывает чек. Bitrix24 — CRM и открытые линии.', image:'', link:''}
+  {title:'Добро пожаловать', text:'Ваша задача на старте: изучить стандарты работы, пройти тест и задать вопросы наставнику.', image:'', link:''},
+  {title:'Общение с клиентом', text:'Поздоровайтесь, выслушайте, объясните условия простыми словами. Убедитесь, что клиент всё понял до подписания.'},
+  {title:'Приём залога', text:'Проверьте документ клиента, осмотрите и оцените вещь по регламенту, оформите договор и залоговый билет.'},
+  {title:'Конфиденциальность и безопасность', text:'Не передавайте данные клиентов посторонним и не оставляйте документы на виду. О подозрительных ситуациях сразу сообщайте руководителю.'}
 ];
 
+/* type:'choice' (correct = номер варианта с 0) или type:'text' (accept = верные ответы) */
 const QUESTIONS = [
-  {type:'choice', q:'Можно ли называть процентную ставку клиенту по продукту «Бәйтерек Аренда»?', options:['Да, всегда','Нет, говорить про % запрещено','Только при сумме до 100 000 ₸'], correct:1},
-  {type:'choice', q:'Когда открываются жалюзи в филиале при утреннем открытии?', options:['Сразу при входе в здание','Только после пересчёта кассы и сверки с SmartLombard','После обеда'], correct:1},
-  {type:'choice', q:'Что обязательно сделать при залоге/скупке iPhone в DEM Portal?', options:['Проверить на скрытый iCloud через iUnlocker и вставить ссылку','Ничего не проверять, если есть коробка','Сразу выдать сумму выше скоринга'], correct:0},
-  {type:'choice', q:'Что делать при расхождении фактической кассы с остатком в SmartLombard?', options:['Доложить свои деньги','Пересчитать повторно и уведомить старшего специалиста/руководителя','Исправить цифру в Excel вручную'], correct:1},
-  {type:'text', q:'Какой командой на устройстве обычно смотрят IMEI? (введите код)', accept:['*#06#','#06#']}
+  {type:'choice', q:'Что сделать до подписания договора?', options:['Поторопить клиента','Убедиться, что клиент понял условия','Сразу выдать деньги'], correct:1},
+  {type:'choice', q:'Можно ли сообщить данные клиента его знакомому?', options:['Да','Только по телефону','Нет'], correct:2},
+  {type:'choice', q:'Что вы делаете при подозрительной ситуации?', options:['Сообщаю руководителю','Игнорирую','Жду конца смены'], correct:0},
+  {type:'text', q:'Что проверяют у клиента перед приёмом залога? (одно слово)', accept:['документ','документы','удостоверение','удостоверение личности']}
 ];
 
 /* ===== ЛОГИКА ===== */
@@ -216,6 +217,7 @@ function downloadCSV(rows){
   setTimeout(()=>URL.revokeObjectURL(url), 1000);
 }
 
+/* ===== АДМИНКА: кнопка внизу или Ctrl+Shift+A ===== */
 const dlg = $('#admin');
 function openAdmin(){
   if(dlg.open) return;
